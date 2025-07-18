@@ -1,0 +1,520 @@
+<html><head><base href="poolrooms.com">
+  <title>The Poolrooms Maze Walk Around Simulator</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Water.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    #info {
+      position: absolute;
+      top: 10px;
+      width: 100%;
+      text-align: center;
+      color: aqua;
+      font-size: 18px;
+      text-shadow: 1px 1px 2px black;
+      pointer-events: none;
+    }
+
+    #loading {
+      position: absolute;
+      top: 50%;
+      width: 100%;
+      text-align: center;
+      color: white;
+      font-size: 24px;
+      text-shadow: 1px 1px 2px black;
+    }
+
+    #instructions {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background-color: rgba(0, 0, 0, 0.7);
+      color: white;
+      padding: 20px;
+      border-radius: 10px;
+      text-align: center;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="info">The Poolrooms Maze Walk Around Simulator</div>
+  <div id="loading">Loading... Please wait.</div>
+  <div id="instructions" style="display: none;">
+    <h2>Welcome to The Poolrooms Maze</h2>
+    <p>Click to start your immersive journey</p>
+    <p>Use WASD or Arrow keys to move</p>
+    <p>Use mouse to look around</p>
+  </div>
+  <script>
+    let scene, camera, renderer, controls, water;
+    let raycaster;
+    let moveForward = false,
+      moveBackward = false,
+      moveLeft = false,
+      moveRight = false,
+      moveUp = false,
+      moveDown = false,
+      canJump = false;
+    let velocity = new THREE.Vector3();
+    let direction = new THREE.Vector3();
+    let prevTime = performance.now();
+
+    const WATER_LEVEL = 0;
+    const FLOOR_LEVEL = -2;
+    const CEILING_HEIGHT = 40; 
+    const STRUCTURE_SIZE = 400; 
+    const ROOM_SIZE = 40; 
+    const PLAYER_HEIGHT = 1.8;
+
+    const objects = [];
+
+    let wallTexture;
+
+    init();
+    animate();
+
+    function init() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x001e0f);
+      camera = new THREE.PerspectiveCamera(
+        75,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        1000
+      );
+      camera.position.set(0, PLAYER_HEIGHT, 0);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(window.devicePixelRatio);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      document.body.appendChild(renderer.domElement);
+
+      controls = new THREE.PointerLockControls(camera, document.body);
+
+      const blocker = document.getElementById('instructions');
+      const loading = document.getElementById('loading');
+
+      blocker.addEventListener('click', function () {
+        controls.lock();
+      });
+
+      controls.addEventListener('lock', function () {
+        blocker.style.display = 'none';
+      });
+
+      controls.addEventListener('unlock', function () {
+        blocker.style.display = '';
+      });
+
+      scene.add(controls.getObject());
+
+      const onKeyDown = function (event) {
+        switch (event.code) {
+          case 'ArrowUp':
+          case 'KeyW':
+            moveForward = true;
+            break;
+          case 'ArrowLeft':
+          case 'KeyA':
+            moveLeft = true;
+            break;
+          case 'ArrowDown':
+          case 'KeyS':
+            moveBackward = true;
+            break;
+          case 'ArrowRight':
+          case 'KeyD':
+            moveRight = true;
+            break;
+          case 'KeyQ':
+            moveUp = true;
+            break;
+          case 'KeyE':
+            moveDown = true;
+            break;
+          case 'Space':
+            if (canJump) velocity.y += 350;
+            canJump = false;
+            break;
+        }
+      };
+
+      const onKeyUp = function (event) {
+        switch (event.code) {
+          case 'ArrowUp':
+          case 'KeyW':
+            moveForward = false;
+            break;
+          case 'ArrowLeft':
+          case 'KeyA':
+            moveLeft = false;
+            break;
+          case 'ArrowDown':
+          case 'KeyS':
+            moveBackward = false;
+            break;
+          case 'ArrowRight':
+          case 'KeyD':
+            moveRight = false;
+            break;
+          case 'KeyQ':
+            moveUp = false;
+            break;
+          case 'KeyE':
+            moveDown = false;
+            break;
+        }
+      };
+
+      document.addEventListener('keydown', onKeyDown);
+      document.addEventListener('keyup', onKeyUp);
+
+      const loader = new THREE.TextureLoader();
+      wallTexture = loader.load('/images (2).jpeg');
+      wallTexture.wrapS = wallTexture.wrapT = THREE.RepeatWrapping;
+      wallTexture.repeat.set(24, 24);
+
+      createLights();
+      createMazeStructure();
+      createWater();
+      makeWalkable();
+
+      window.addEventListener('resize', onWindowResize, false);
+
+      loading.style.display = 'none';
+      blocker.style.display = '';
+    }
+
+    function createLights() {
+      const ambientLight = new THREE.AmbientLight(0x404040);
+      scene.add(ambientLight);
+
+      const lightCount = 10;
+      for (let i = 0; i < lightCount; i++) {
+        const pointLight = new THREE.PointLight(0xffffff, 0.5, 100);
+        pointLight.position.set(
+          (Math.random() - 0.5) * STRUCTURE_SIZE,
+          CEILING_HEIGHT + FLOOR_LEVEL - 5,
+          (Math.random() - 0.5) * STRUCTURE_SIZE
+        );
+        scene.add(pointLight);
+      }
+    }
+
+    function makeWalkable() {
+      raycaster = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(), 0, PLAYER_HEIGHT);
+    }
+
+    function generateMaze(width, height) {
+      let maze = [];
+      for (let x = 0; x < width; x++) {
+        maze[x] = [];
+        for (let y = 0; y < height; y++) {
+          maze[x][y] = {
+            x: x,
+            y: y,
+            n: true,
+            s: true,
+            e: true,
+            w: true,
+            visited: false,
+          };
+        }
+      }
+
+      function carve(cell) {
+        cell.visited = true;
+        let directions = ['n', 's', 'e', 'w'];
+        directions = directions.sort(() => 0.5 - Math.random());
+
+        for (let dir of directions) {
+          let nx = cell.x;
+          let ny = cell.y;
+
+          if (dir === 'n') ny -= 1;
+          else if (dir === 's') ny += 1;
+          else if (dir === 'e') nx += 1;
+          else if (dir === 'w') nx -= 1;
+
+          if (
+            nx >= 0 &&
+            nx < width &&
+            ny >= 0 &&
+            ny < height &&
+            !maze[nx][ny].visited
+          ) {
+            cell[dir] = false;
+            let opposite;
+            if (dir === 'n') opposite = 's';
+            else if (dir === 's') opposite = 'n';
+            else if (dir === 'e') opposite = 'w';
+            else if (dir === 'w') opposite = 'e';
+            maze[nx][ny][opposite] = false;
+
+            carve(maze[nx][ny]);
+          }
+        }
+      }
+
+      carve(maze[Math.floor(Math.random() * width)][Math.floor(Math.random() * height)]);
+      return maze;
+    }
+
+    function createMazeStructure() {
+      const tileMaterial = new THREE.MeshPhongMaterial({
+        color: 0xffffff,
+        shininess: 100,
+        specular: 0xffffff,
+      });
+
+      const floorGeometry = new THREE.PlaneGeometry(STRUCTURE_SIZE, STRUCTURE_SIZE);
+      const floor = new THREE.Mesh(floorGeometry, tileMaterial);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = FLOOR_LEVEL;
+      scene.add(floor);
+      objects.push(floor);
+
+      const wallMaterial = new THREE.MeshPhongMaterial({
+        map: wallTexture,
+        shininess: 100,
+        specular: 0xffffff,
+      });
+
+      const ceilingGeometry = new THREE.PlaneGeometry(STRUCTURE_SIZE, STRUCTURE_SIZE);
+      const ceiling = new THREE.Mesh(ceilingGeometry, wallMaterial);
+      ceiling.rotation.x = Math.PI / 2;
+      ceiling.position.y = CEILING_HEIGHT + FLOOR_LEVEL;
+      wallTexture.repeat.set(24, 24);
+      scene.add(ceiling);
+
+      const mazeWidth = Math.floor(STRUCTURE_SIZE / ROOM_SIZE);
+      const mazeHeight = Math.floor(STRUCTURE_SIZE / ROOM_SIZE);
+      let maze = generateMaze(mazeWidth, mazeHeight);
+
+      for (let x = 0; x < mazeWidth; x++) {
+        for (let z = 0; z < mazeHeight; z++) {
+          let cell = maze[x][z];
+          let posX = x * ROOM_SIZE - STRUCTURE_SIZE / 2 + ROOM_SIZE / 2;
+          let posZ = z * ROOM_SIZE - STRUCTURE_SIZE / 2 + ROOM_SIZE / 2;
+          let y = ROOM_SIZE / 2 + FLOOR_LEVEL;
+
+          if (cell.n) {
+            const wallGeometry = new THREE.BoxGeometry(ROOM_SIZE, ROOM_SIZE, 2);
+            const wall = new THREE.Mesh(wallGeometry, wallMaterial);
+            wall.position.set(posX, y, posZ - ROOM_SIZE / 2);
+            scene.add(wall);
+            objects.push(wall);
+            addPhotoFrame(posX - 10, y, posZ - ROOM_SIZE / 2 + 1.1, 0, Math.PI, 0, 1);
+            addPhotoFrame(posX + 10, y, posZ - ROOM_SIZE / 2 + 1.1, 0, Math.PI, 0, 2);
+          }
+          if (cell.s) {
+            const wallGeometry = new THREE.BoxGeometry(ROOM_SIZE, ROOM_SIZE, 2);
+            const wall = new THREE.Mesh(wallGeometry, wallMaterial);
+            wall.position.set(posX, y, posZ + ROOM_SIZE / 2);
+            scene.add(wall);
+            objects.push(wall);
+            addPhotoFrame(posX - 10, y, posZ + ROOM_SIZE / 2 - 1.1, 0, 0, 0, 3);
+            addPhotoFrame(posX + 10, y, posZ + ROOM_SIZE / 2 - 1.1, 0, 0, 0, 4);
+          }
+          if (cell.w) {
+            const wallGeometry = new THREE.BoxGeometry(2, ROOM_SIZE, ROOM_SIZE);
+            const wall = new THREE.Mesh(wallGeometry, wallMaterial);
+            wall.position.set(posX - ROOM_SIZE / 2, y, posZ);
+            scene.add(wall);
+            objects.push(wall);
+            addPhotoFrame(posX - ROOM_SIZE / 2 + 1.1, y, posZ - 10, 0, -Math.PI / 2, 0, 5);
+            addPhotoFrame(posX - ROOM_SIZE / 2 + 1.1, y, posZ + 10, 0, -Math.PI / 2, 0, 6);
+          }
+          if (cell.e) {
+            const wallGeometry = new THREE.BoxGeometry(2, ROOM_SIZE, ROOM_SIZE);
+            const wall = new THREE.Mesh(wallGeometry, wallMaterial);
+            wall.position.set(posX + ROOM_SIZE / 2, y, posZ);
+            scene.add(wall);
+            objects.push(wall);
+            addPhotoFrame(posX + ROOM_SIZE / 2 - 1.1, y, posZ - 10, 0, Math.PI / 2, 0, 7);
+            addPhotoFrame(posX + ROOM_SIZE / 2 - 1.1, y, posZ + 10, 0, Math.PI / 2, 0, 8);
+          }
+        }
+      }
+    }
+
+    function createWater() {
+      const waterGeometry = new THREE.PlaneGeometry(STRUCTURE_SIZE, STRUCTURE_SIZE);
+
+      const waterNormals = new THREE.TextureLoader().load(
+        'https://threejs.org/examples/textures/waternormals.jpg',
+        function (texture) {
+          texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+        }
+      );
+
+      if (waterNormals) {
+        water = new THREE.Water(waterGeometry, {
+          textureWidth: 512,
+          textureHeight: 512,
+          waterNormals: waterNormals,
+          alpha: 1.0,
+          sunDirection: new THREE.Vector3(0, 1, 0),
+          sunColor: 0xffffff,
+          waterColor: 0x00bfa5,
+          distortionScale: 1.0,
+          fog: false,
+        });
+
+        water.rotation.x = -Math.PI / 2;
+        water.position.y = WATER_LEVEL;
+        scene.add(water);
+      } else {
+        console.error('Failed to load waterNormals texture.');
+      }
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const time = performance.now();
+
+      if (controls.isLocked === true) {
+        const delta = (time - prevTime) / 1000;
+
+        velocity.x -= velocity.x * 10.0 * delta;
+        velocity.z -= velocity.z * 10.0 * delta;
+
+        direction.z = Number(moveForward) - Number(moveBackward);
+        direction.x = Number(moveRight) - Number(moveLeft);
+        direction.y = Number(moveUp) - Number(moveDown);
+        direction.normalize();
+
+        if (moveForward || moveBackward) velocity.z -= direction.z * 400.0 * delta;
+        if (moveLeft || moveRight) velocity.x -= direction.x * 400.0 * delta;
+        if (moveUp || moveDown) velocity.y += direction.y * 400.0 * delta;
+
+        const prevPosition = controls.getObject().position.clone();
+
+        controls.moveRight(-velocity.x * delta);
+        controls.moveForward(-velocity.z * delta);
+        controls.getObject().position.y += velocity.y * delta;
+
+        raycaster.set(
+          controls.getObject().position,
+          new THREE.Vector3(velocity.x, velocity.y, velocity.z).normalize()
+        );
+
+        const intersections = raycaster.intersectObjects(objects, true);
+
+        if (intersections.length > 0 && intersections[0].distance < PLAYER_HEIGHT) {
+          controls.getObject().position.copy(prevPosition);
+          velocity.x = 0;
+          velocity.z = 0;
+        }
+
+        if (controls.getObject().position.y < WATER_LEVEL + PLAYER_HEIGHT / 2) {
+          velocity.y = Math.max(velocity.y, 0);
+          if (moveUp) {
+            velocity.y += 400.0 * delta;
+          } else if (!moveDown) {
+            velocity.y += 200.0 * delta;
+          }
+        } else if (controls.getObject().position.y < FLOOR_LEVEL + PLAYER_HEIGHT) {
+          velocity.y = 0;
+          controls.getObject().position.y = FLOOR_LEVEL + PLAYER_HEIGHT;
+          canJump = true;
+        }
+
+        if (
+          controls.getObject().position.y >
+          CEILING_HEIGHT + FLOOR_LEVEL - PLAYER_HEIGHT
+        ) {
+          velocity.y = Math.min(velocity.y, 0);
+          controls.getObject().position.y =
+            CEILING_HEIGHT + FLOOR_LEVEL - PLAYER_HEIGHT;
+        }
+      }
+
+      if (
+        water &&
+        water.material &&
+        water.material.uniforms &&
+        water.material.uniforms['time']
+      ) {
+        water.material.uniforms['time'].value += 1.0 / 60.0;
+      }
+
+      renderer.render(scene, camera);
+      prevTime = time;
+    }
+
+    function addPhotoFrame(x, y, z, rotX, rotY, rotZ, photoNumber) {
+      const frameGeo = new THREE.PlaneGeometry(4, 3);
+      const frameMat = new THREE.MeshBasicMaterial({
+        color: 0x888888,
+        transparent: true,
+        opacity: 0.9
+      });
+      const frame = new THREE.Mesh(frameGeo, frameMat);
+      frame.position.set(x, y, z);
+      frame.rotation.set(rotX, rotY, rotZ);
+      scene.add(frame);
+
+      const photoGeo = new THREE.PlaneGeometry(3.5, 2.5);
+      const photoMat = new THREE.MeshBasicMaterial({
+        color: 0x222222
+      });
+      const photo = new THREE.Mesh(photoGeo, photoMat);
+      photo.position.set(x, y, z);
+      photo.position.z += rotY === 0 ? 0.06 : 0;
+      photo.position.x += rotY === Math.PI / 2 || rotY === -Math.PI / 2 ? (rotY > 0 ? -0.06 : 0.06) : 0;
+      photo.rotation.copy(frame.rotation);
+      scene.add(photo);
+
+      const loader = new THREE.FontLoader();
+      const textGeo = new THREE.PlaneGeometry(1, 0.3);
+      const textMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.8
+      });
+      const textMesh = new THREE.Mesh(textGeo, textMat);
+      textMesh.position.set(x, y - 2.2, z);
+      textMesh.rotation.copy(frame.rotation);
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, 128, 64);
+      ctx.fillStyle = 'black';
+      ctx.font = '48px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(photoNumber.toString(), 64, 32);
+      const tex = new THREE.CanvasTexture(canvas);
+      textMesh.material.map = tex;
+      scene.add(textMesh);
+    }
+  </script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
