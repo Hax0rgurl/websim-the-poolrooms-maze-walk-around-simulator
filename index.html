@@ -320,8 +320,6 @@
             wall.position.set(posX, y, posZ - ROOM_SIZE / 2);
             scene.add(wall);
             objects.push(wall);
-            addPhotoFrame(posX - 10, y, posZ - ROOM_SIZE / 2 + 1.1, 0, Math.PI, 0, 1);
-            addPhotoFrame(posX + 10, y, posZ - ROOM_SIZE / 2 + 1.1, 0, Math.PI, 0, 2);
           }
           if (cell.s) {
             const wallGeometry = new THREE.BoxGeometry(ROOM_SIZE, ROOM_SIZE, 2);
@@ -329,8 +327,6 @@
             wall.position.set(posX, y, posZ + ROOM_SIZE / 2);
             scene.add(wall);
             objects.push(wall);
-            addPhotoFrame(posX - 10, y, posZ + ROOM_SIZE / 2 - 1.1, 0, 0, 0, 3);
-            addPhotoFrame(posX + 10, y, posZ + ROOM_SIZE / 2 - 1.1, 0, 0, 0, 4);
           }
           if (cell.w) {
             const wallGeometry = new THREE.BoxGeometry(2, ROOM_SIZE, ROOM_SIZE);
@@ -338,8 +334,6 @@
             wall.position.set(posX - ROOM_SIZE / 2, y, posZ);
             scene.add(wall);
             objects.push(wall);
-            addPhotoFrame(posX - ROOM_SIZE / 2 + 1.1, y, posZ - 10, 0, -Math.PI / 2, 0, 5);
-            addPhotoFrame(posX - ROOM_SIZE / 2 + 1.1, y, posZ + 10, 0, -Math.PI / 2, 0, 6);
           }
           if (cell.e) {
             const wallGeometry = new THREE.BoxGeometry(2, ROOM_SIZE, ROOM_SIZE);
@@ -347,8 +341,6 @@
             wall.position.set(posX + ROOM_SIZE / 2, y, posZ);
             scene.add(wall);
             objects.push(wall);
-            addPhotoFrame(posX + ROOM_SIZE / 2 - 1.1, y, posZ - 10, 0, Math.PI / 2, 0, 7);
-            addPhotoFrame(posX + ROOM_SIZE / 2 - 1.1, y, posZ + 10, 0, Math.PI / 2, 0, 8);
           }
         }
       }
@@ -489,7 +481,6 @@
       photo.rotation.copy(frame.rotation);
       scene.add(photo);
 
-      const loader = new THREE.FontLoader();
       const textGeo = new THREE.PlaneGeometry(1, 0.3);
       const textMat = new THREE.MeshBasicMaterial({
         color: 0xffffff,
