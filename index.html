@@ -320,6 +320,8 @@
             wall.position.set(posX, y, posZ - ROOM_SIZE / 2);
             scene.add(wall);
             objects.push(wall);
+            addPhotoFrame(posX - 10, y + 5, posZ - ROOM_SIZE / 2 + 1.1, 0, Math.PI, 0, 1);
+            addPhotoFrame(posX + 10, y + 5, posZ - ROOM_SIZE / 2 + 1.1, 0, Math.PI, 0, 2);
           }
           if (cell.s) {
             const wallGeometry = new THREE.BoxGeometry(ROOM_SIZE, ROOM_SIZE, 2);
@@ -327,6 +329,8 @@
             wall.position.set(posX, y, posZ + ROOM_SIZE / 2);
             scene.add(wall);
             objects.push(wall);
+            addPhotoFrame(posX - 10, y + 5, posZ + ROOM_SIZE / 2 - 1.1, 0, 0, 0, 3);
+            addPhotoFrame(posX + 10, y + 5, posZ + ROOM_SIZE / 2 - 1.1, 0, 0, 0, 4);
           }
           if (cell.w) {
             const wallGeometry = new THREE.BoxGeometry(2, ROOM_SIZE, ROOM_SIZE);
@@ -334,6 +338,8 @@
             wall.position.set(posX - ROOM_SIZE / 2, y, posZ);
             scene.add(wall);
             objects.push(wall);
+            addPhotoFrame(posX - ROOM_SIZE / 2 + 1.1, y + 5, posZ - 10, 0, -Math.PI / 2, 0, 5);
+            addPhotoFrame(posX - ROOM_SIZE / 2 + 1.1, y + 5, posZ + 10, 0, -Math.PI / 2, 0, 6);
           }
           if (cell.e) {
             const wallGeometry = new THREE.BoxGeometry(2, ROOM_SIZE, ROOM_SIZE);
@@ -341,6 +347,8 @@
             wall.position.set(posX + ROOM_SIZE / 2, y, posZ);
             scene.add(wall);
             objects.push(wall);
+            addPhotoFrame(posX + ROOM_SIZE / 2 - 1.1, y + 5, posZ - 10, 0, Math.PI / 2, 0, 7);
+            addPhotoFrame(posX + ROOM_SIZE / 2 - 1.1, y + 5, posZ + 10, 0, Math.PI / 2, 0, 8);
           }
         }
       }
@@ -459,9 +467,9 @@
     }
 
     function addPhotoFrame(x, y, z, rotX, rotY, rotZ, photoNumber) {
-      const frameGeo = new THREE.PlaneGeometry(4, 3);
+      const frameGeo = new THREE.PlaneGeometry(8, 6);
       const frameMat = new THREE.MeshBasicMaterial({
-        color: 0x888888,
+        color: 0x444444,
         transparent: true,
         opacity: 0.9
       });
@@ -470,39 +478,37 @@
       frame.rotation.set(rotX, rotY, rotZ);
       scene.add(frame);
 
-      const photoGeo = new THREE.PlaneGeometry(3.5, 2.5);
+      const photoGeo = new THREE.PlaneGeometry(7.5, 5.5);
       const photoMat = new THREE.MeshBasicMaterial({
-        color: 0x222222
+        color: 0x111111
       });
       const photo = new THREE.Mesh(photoGeo, photoMat);
       photo.position.set(x, y, z);
-      photo.position.z += rotY === 0 ? 0.06 : 0;
-      photo.position.x += rotY === Math.PI / 2 || rotY === -Math.PI / 2 ? (rotY > 0 ? -0.06 : 0.06) : 0;
+      photo.position.z += rotY === 0 ? 0.11 : 0;
+      photo.position.x += rotY === Math.PI / 2 || rotY === -Math.PI / 2 ? (rotY > 0 ? -0.11 : 0.11) : 0;
       photo.rotation.copy(frame.rotation);
       scene.add(photo);
 
-      const textGeo = new THREE.PlaneGeometry(1, 0.3);
-      const textMat = new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.8
-      });
-      const textMesh = new THREE.Mesh(textGeo, textMat);
-      textMesh.position.set(x, y - 2.2, z);
-      textMesh.rotation.copy(frame.rotation);
       const canvas = document.createElement('canvas');
-      canvas.width = 128;
-      canvas.height = 64;
+      canvas.width = 256;
+      canvas.height = 256;
       const ctx = canvas.getContext('2d');
-      ctx.fillStyle = 'white';
-      ctx.fillRect(0, 0, 128, 64);
-      ctx.fillStyle = 'black';
-      ctx.font = '48px sans-serif';
+      ctx.fillStyle = '#222222';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 120px Arial';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(photoNumber.toString(), 64, 32);
-      const tex = new THREE.CanvasTexture(canvas);
-      textMesh.material.map = tex;
+      ctx.fillText(photoNumber.toString(), 128, 128);
+      
+      const textGeo = new THREE.PlaneGeometry(6, 1);
+      const textMat = new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(canvas),
+        transparent: true
+      });
+      const textMesh = new THREE.Mesh(textGeo, textMat);
+      textMesh.position.set(x, y - 3.5, z);
+      textMesh.rotation.copy(frame.rotation);
       scene.add(textMesh);
     }
   </script>
