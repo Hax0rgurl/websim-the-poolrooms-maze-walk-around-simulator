@@ -84,6 +84,11 @@
 
     let wallTexture;
 
+    // Shared geometries for performance
+    const frameGeometry = new THREE.PlaneGeometry(4, 3);
+    const photoGeometry = new THREE.PlaneGeometry(3.5, 2.5);
+    const labelGeometry = new THREE.PlaneGeometry(1, 0.5);
+
     init();
     animate();
 
@@ -307,6 +312,8 @@
       const mazeHeight = Math.floor(STRUCTURE_SIZE / ROOM_SIZE);
       let maze = generateMaze(mazeWidth, mazeHeight);
 
+      let photoCounter = 1;
+
       for (let x = 0; x < mazeWidth; x++) {
         for (let z = 0; z < mazeHeight; z++) {
           let cell = maze[x][z];
@@ -320,8 +327,8 @@
             wall.position.set(posX, y, posZ - ROOM_SIZE / 2);
             scene.add(wall);
             objects.push(wall);
-            addPhotoFrame(posX - 10, y + 5, posZ - ROOM_SIZE / 2 + 1.1, 0, Math.PI, 0, 1);
-            addPhotoFrame(posX + 10, y + 5, posZ - ROOM_SIZE / 2 + 1.1, 0, Math.PI, 0, 2);
+            addPhotoFrame(posX - 10, y, posZ - ROOM_SIZE / 2 + 1.1, 0, 0, 0, photoCounter++);
+            addPhotoFrame(posX + 10, y, posZ - ROOM_SIZE / 2 + 1.1, 0, 0, 0, photoCounter++);
           }
           if (cell.s) {
             const wallGeometry = new THREE.BoxGeometry(ROOM_SIZE, ROOM_SIZE, 2);
@@ -329,8 +336,8 @@
             wall.position.set(posX, y, posZ + ROOM_SIZE / 2);
             scene.add(wall);
             objects.push(wall);
-            addPhotoFrame(posX - 10, y + 5, posZ + ROOM_SIZE / 2 - 1.1, 0, 0, 0, 3);
-            addPhotoFrame(posX + 10, y + 5, posZ + ROOM_SIZE / 2 - 1.1, 0, 0, 0, 4);
+            addPhotoFrame(posX - 10, y, posZ + ROOM_SIZE / 2 - 1.1, 0, Math.PI, 0, photoCounter++);
+            addPhotoFrame(posX + 10, y, posZ + ROOM_SIZE / 2 - 1.1, 0, Math.PI, 0, photoCounter++);
           }
           if (cell.w) {
             const wallGeometry = new THREE.BoxGeometry(2, ROOM_SIZE, ROOM_SIZE);
@@ -338,8 +345,8 @@
             wall.position.set(posX - ROOM_SIZE / 2, y, posZ);
             scene.add(wall);
             objects.push(wall);
-            addPhotoFrame(posX - ROOM_SIZE / 2 + 1.1, y + 5, posZ - 10, 0, -Math.PI / 2, 0, 5);
-            addPhotoFrame(posX - ROOM_SIZE / 2 + 1.1, y + 5, posZ + 10, 0, -Math.PI / 2, 0, 6);
+            addPhotoFrame(posX - ROOM_SIZE / 2 + 1.1, y, posZ - 10, 0, Math.PI / 2, 0, photoCounter++);
+            addPhotoFrame(posX - ROOM_SIZE / 2 + 1.1, y, posZ + 10, 0, Math.PI / 2, 0, photoCounter++);
           }
           if (cell.e) {
             const wallGeometry = new THREE.BoxGeometry(2, ROOM_SIZE, ROOM_SIZE);
@@ -347,8 +354,8 @@
             wall.position.set(posX + ROOM_SIZE / 2, y, posZ);
             scene.add(wall);
             objects.push(wall);
-            addPhotoFrame(posX + ROOM_SIZE / 2 - 1.1, y + 5, posZ - 10, 0, Math.PI / 2, 0, 7);
-            addPhotoFrame(posX + ROOM_SIZE / 2 - 1.1, y + 5, posZ + 10, 0, Math.PI / 2, 0, 8);
+            addPhotoFrame(posX + ROOM_SIZE / 2 - 1.1, y, posZ - 10, 0, -Math.PI / 2, 0, photoCounter++);
+            addPhotoFrame(posX + ROOM_SIZE / 2 - 1.1, y, posZ + 10, 0, -Math.PI / 2, 0, photoCounter++);
           }
         }
       }
@@ -467,49 +474,54 @@
     }
 
     function addPhotoFrame(x, y, z, rotX, rotY, rotZ, photoNumber) {
-      const frameGeo = new THREE.PlaneGeometry(8, 6);
+      const group = new THREE.Group();
+      group.position.set(x, y, z);
+      group.rotation.set(rotX, rotY, rotZ);
+      scene.add(group);
+
+      // Frame
       const frameMat = new THREE.MeshBasicMaterial({
-        color: 0x444444,
+        color: 0x888888,
         transparent: true,
-        opacity: 0.9
+        opacity: 0.9,
+        side: THREE.DoubleSide
       });
-      const frame = new THREE.Mesh(frameGeo, frameMat);
-      frame.position.set(x, y, z);
-      frame.rotation.set(rotX, rotY, rotZ);
-      scene.add(frame);
+      const frame = new THREE.Mesh(frameGeometry, frameMat);
+      group.add(frame);
 
-      const photoGeo = new THREE.PlaneGeometry(7.5, 5.5);
+      // Photo (Dark placeholder background)
       const photoMat = new THREE.MeshBasicMaterial({
-        color: 0x111111
+        color: 0x111111,
+        side: THREE.DoubleSide
       });
-      const photo = new THREE.Mesh(photoGeo, photoMat);
-      photo.position.set(x, y, z);
-      photo.position.z += rotY === 0 ? 0.11 : 0;
-      photo.position.x += rotY === Math.PI / 2 || rotY === -Math.PI / 2 ? (rotY > 0 ? -0.11 : 0.11) : 0;
-      photo.rotation.copy(frame.rotation);
-      scene.add(photo);
+      const photo = new THREE.Mesh(photoGeometry, photoMat);
+      photo.position.z = 0.05; // Slightly offset from frame
+      group.add(photo);
 
+      // Label with number
       const canvas = document.createElement('canvas');
       canvas.width = 256;
-      canvas.height = 256;
+      canvas.height = 128;
       const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#222222';
-      ctx.fillRect(0, 0, 256, 256);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 120px Arial';
+      // Background for label
+      ctx.fillStyle = '#ffffff'; 
+      ctx.fillRect(0, 0, 256, 128);
+      // Text
+      ctx.fillStyle = 'black';
+      ctx.font = 'bold 80px Arial';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(photoNumber.toString(), 128, 128);
+      ctx.fillText(photoNumber.toString(), 128, 64);
       
-      const textGeo = new THREE.PlaneGeometry(6, 1);
-      const textMat = new THREE.MeshBasicMaterial({
-        map: new THREE.CanvasTexture(canvas),
-        transparent: true
+      const tex = new THREE.CanvasTexture(canvas);
+      const labelMat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        side: THREE.DoubleSide
       });
-      const textMesh = new THREE.Mesh(textGeo, textMat);
-      textMesh.position.set(x, y - 3.5, z);
-      textMesh.rotation.copy(frame.rotation);
-      scene.add(textMesh);
+      const label = new THREE.Mesh(labelGeometry, labelMat);
+      label.position.set(0, -2.0, 0.05);
+      group.add(label);
     }
   </script>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
