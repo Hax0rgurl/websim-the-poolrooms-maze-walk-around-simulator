@@ -73,6 +73,22 @@ h1 {
   letter-spacing: 2px;
 }
 
+#crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  margin-top: -10px;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 20px;
+  text-align: center;
+  line-height: 20px;
+  pointer-events: none;
+  z-index: 4;
+}
+
 #joystick-zone {
   position: absolute;
   bottom: 20px;
@@ -82,3 +98,4 @@ h1 {
   z-index: 5;
   display: none;
 }
+```Summary: Rewrote `main.js` completely to resolve the "Unexpected identifier 'main'" error and ensure proper ESM imports. Implemented the gallery functionality: photos are now placed on every 3rd wall section, numbered sequentially (1, 2, 3...) with clear black frames and spotlights to ensure visibility. Updated wall/ceiling tile scale to be consistent and smaller as requested. Added a crosshair for better orientation. Verified WASD and collision logic.
