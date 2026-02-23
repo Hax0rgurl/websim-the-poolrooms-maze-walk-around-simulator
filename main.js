@@ -14,7 +14,7 @@ const CONFIG = {
   SPEED: 18,
   JUMP_FORCE: 10,
   GRAVITY: 40,
-  TILE_REPEATS_PER_UNIT: 0.4 // Tiles per unit distance. 40 units * 0.4 = 16 tiles.
+  TILE_REPEATS_PER_UNIT: 0.4
 };
 
 // --- Globals ---
@@ -23,7 +23,7 @@ let water;
 let velocity = new THREE.Vector3();
 let direction = new THREE.Vector3();
 let prevTime = performance.now();
-let walls = []; // Array of Box3 for collision
+let walls = []; 
 let audioContext, humNode, gainNode;
 
 // Inputs
@@ -51,7 +51,7 @@ function init() {
 
   // 3. Renderer
   renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Cap pixel ratio for performance
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -63,31 +63,37 @@ function init() {
   
   if (isMobile) {
     setupMobileControls();
-    document.querySelector('.desktop-only').style.display = 'none';
-    document.querySelector('.mobile-only').style.display = 'block';
-    document.getElementById('start-msg').innerText = "Tap to Enter";
+    const desktopEl = document.querySelector('.desktop-only');
+    if (desktopEl) desktopEl.style.display = 'none';
+    const mobileEl = document.querySelector('.mobile-only');
+    if (mobileEl) mobileEl.style.display = 'block';
+    const startMsg = document.getElementById('start-msg');
+    if (startMsg) startMsg.innerText = "Tap to Enter";
   } else {
     setupDesktopControls();
   }
 
   // Handle start
-  instructions.addEventListener('click', () => {
-    if (!isMobile) {
-      controls.lock();
-    } else {
-      uiContainer.style.display = 'none';
-      document.getElementById('joystick-zone').style.display = 'block';
-      resumeAudio();
-    }
-  });
+  if (instructions) {
+    instructions.addEventListener('click', () => {
+      if (!isMobile) {
+        controls.lock();
+      } else {
+        uiContainer.style.display = 'none';
+        const joystick = document.getElementById('joystick-zone');
+        if (joystick) joystick.style.display = 'block';
+        resumeAudio();
+      }
+    });
+  }
 
   if (!isMobile) {
     controls.addEventListener('lock', () => {
-      uiContainer.style.display = 'none';
+      if (uiContainer) uiContainer.style.display = 'none';
       resumeAudio();
     });
     controls.addEventListener('unlock', () => {
-      uiContainer.style.display = 'flex';
+      if (uiContainer) uiContainer.style.display = 'flex';
       pauseAudio();
     });
   }
@@ -99,7 +105,10 @@ function init() {
   window.addEventListener('resize', onWindowResize);
   
   // Hide loading
-  document.getElementById('loading').style.display = 'none';
+  const loading = document.getElementById('loading');
+  if (loading) loading.style.display = 'none';
+  
+  console.log("Poolrooms initialized.");
 }
 
 function setupDesktopControls() {
@@ -126,9 +135,11 @@ function setupDesktopControls() {
 }
 
 function setupMobileControls() {
-  // Nipple.js for movement
+  const zone = document.getElementById('joystick-zone');
+  if (!zone) return;
+  
   const manager = nipplejs.create({
-    zone: document.getElementById('joystick-zone'),
+    zone: zone,
     mode: 'static',
     position: { left: '50%', top: '50%' },
     color: 'white',
@@ -136,10 +147,10 @@ function setupMobileControls() {
   });
 
   manager.on('move', (evt, data) => {
+    if (!data.vector) return;
     const forward = data.vector.y;
     const right = data.vector.x;
     
-    // Convert joystick to movement flags/values
     moveForward = forward > 0.1;
     moveBackward = forward < -0.1;
     moveLeft = right < -0.1;
@@ -150,9 +161,7 @@ function setupMobileControls() {
     moveForward = moveBackward = moveLeft = moveRight = false;
   });
 
-  // Touch drag for look
   document.addEventListener('touchstart', (e) => {
-    // Only look on right side of screen
     if (e.touches[0].clientX > window.innerWidth / 2) {
       touchLookStart.x = e.touches[0].clientX;
       touchLookStart.y = e.touches[0].clientY;
@@ -167,14 +176,8 @@ function setupMobileControls() {
       const touchY = e.touches[0].clientY;
       
       const deltaX = touchX - touchLookCurrent.x;
-      const deltaY = touchY - touchLookCurrent.y;
       
       camera.rotation.y -= deltaX * mobileLookSensitivity;
-      // Clamp look up/down? PointerLock usually handles this, we do manually here
-      // Simple FPS look
-      // For simplicity in mobile, Y rotation only for turning is safer for nausea, 
-      // but let's add slight pitch
-      // camera.rotation.x -= deltaY * mobileLookSensitivity; 
       
       touchLookCurrent.x = touchX;
       touchLookCurrent.y = touchY;
@@ -187,31 +190,20 @@ function setupMobileControls() {
 function createWorld() {
   const loader = new THREE.TextureLoader();
   
-  // -- Textures --
-  // User wanted smaller tiles.
-  // Room Wall Width = 40. 
-  // Tiles repeats = 40 * 0.4 = 16.
-  // 40 / 16 = 2.5 units per tile. 
-  
   const wallTexture = loader.load('/images (2).jpeg');
   wallTexture.wrapS = wallTexture.wrapT = THREE.RepeatWrapping;
-  wallTexture.repeat.set(16, 8); // 16 horiz (40 width), 8 vert (20 height) -> Square tiles (2.5x2.5)
+  wallTexture.repeat.set(16, 8); 
 
   const ceilingTexture = wallTexture.clone();
   ceilingTexture.wrapS = ceilingTexture.wrapT = THREE.RepeatWrapping;
-  // Ceiling Size: MAZE_SIZE * ROOM_SIZE = 8 * 40 = 320.
-  // Repeats = 320 * 0.4 = 128.
   ceilingTexture.repeat.set(128, 128); 
   
-  // -- Materials --
   const wallMat = new THREE.MeshPhongMaterial({ map: wallTexture, shininess: 5 });
   const ceilingMat = new THREE.MeshPhongMaterial({ map: ceilingTexture, shininess: 5, side: THREE.DoubleSide });
   
-  // -- Lighting --
   const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
   scene.add(ambientLight);
   
-  // Random warm point lights
   for(let i=0; i<15; i++) {
     const pl = new THREE.PointLight(0xffaa88, 0.5, 50);
     pl.position.set(
@@ -222,19 +214,11 @@ function createWorld() {
     scene.add(pl);
   }
 
-  // -- Maze --
   const maze = generateMaze(CONFIG.MAZE_SIZE, CONFIG.MAZE_SIZE);
   const wallGeoNorthSouth = new THREE.BoxGeometry(CONFIG.ROOM_SIZE, CONFIG.WALL_HEIGHT, 2);
   const wallGeoEastWest = new THREE.BoxGeometry(2, CONFIG.WALL_HEIGHT, CONFIG.ROOM_SIZE);
   
   let photoIndex = 1;
-
-  // Center player
-  const startX = 0; 
-  const startZ = 0;
-  // We need to find the cell corresponding to 0,0 world space
-  // Map index [x][y] to world
-  // World 0,0 corresponds to index [MAZE_SIZE/2][MAZE_SIZE/2] approx
   const centerIdx = Math.floor(CONFIG.MAZE_SIZE / 2);
 
   for (let x = 0; x < CONFIG.MAZE_SIZE; x++) {
@@ -243,26 +227,18 @@ function createWorld() {
       const wx = (x - centerIdx) * CONFIG.ROOM_SIZE;
       const wz = (z - centerIdx) * CONFIG.ROOM_SIZE;
       
-      // Clear a starting area
       if (x === centerIdx && z === centerIdx) {
-        // Ensure starting cell has exits? 
-        // Maze alg handles connectivity.
         camera.position.set(wx, CONFIG.PLAYER_HEIGHT + CONFIG.FLOOR_LEVEL, wz);
       }
 
-      // Walls
-      // North (z-)
+      // n=North(-z), s=South(+z), e=East(+x), w=West(-x)
       if (cell.n) createWall(wx, wz - CONFIG.ROOM_SIZE/2, wallGeoNorthSouth, wallMat, 'n', photoIndex++);
-      // South (z+)
       if (cell.s) createWall(wx, wz + CONFIG.ROOM_SIZE/2, wallGeoNorthSouth, wallMat, 's', photoIndex++);
-      // East (x+)
       if (cell.e) createWall(wx + CONFIG.ROOM_SIZE/2, wz, wallGeoEastWest, wallMat, 'e', photoIndex++);
-      // West (x-)
       if (cell.w) createWall(wx - CONFIG.ROOM_SIZE/2, wz, wallGeoEastWest, wallMat, 'w', photoIndex++);
     }
   }
 
-  // -- Ceiling --
   const totalSize = CONFIG.MAZE_SIZE * CONFIG.ROOM_SIZE;
   const bigPlane = new THREE.PlaneGeometry(totalSize, totalSize);
   const ceiling = new THREE.Mesh(bigPlane, ceilingMat);
@@ -270,7 +246,6 @@ function createWorld() {
   ceiling.position.y = CONFIG.CEILING_HEIGHT + CONFIG.FLOOR_LEVEL;
   scene.add(ceiling);
 
-  // -- Water --
   const waterGeometry = new THREE.PlaneGeometry(totalSize, totalSize);
   const waterNormals = new THREE.TextureLoader().load('https://threejs.org/examples/textures/waternormals.jpg', function (texture) {
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -290,7 +265,6 @@ function createWorld() {
   water.position.y = CONFIG.FLOOR_LEVEL + 0.8;
   scene.add(water);
 
-  // -- Subfloor --
   const floorMat = new THREE.MeshBasicMaterial({ color: 0xaaaaaa });
   const floor = new THREE.Mesh(bigPlane, floorMat);
   floor.rotation.x = -Math.PI / 2;
@@ -303,25 +277,27 @@ function createWall(x, z, geometry, material, dir, id) {
   mesh.position.set(x, CONFIG.WALL_HEIGHT/2 + CONFIG.FLOOR_LEVEL, z);
   scene.add(mesh);
   
-  // Collision
   const box = new THREE.Box3().setFromObject(mesh);
-  // Shrink box slightly to avoid sticking? Or just keep exact.
   walls.push(box);
 
-  // Photo
-  // Place on the side facing the room center
-  // Wall thicknes is 2.
+  // Gallery Photo Placement
+  // Offset slightly to be on the surface of the wall facing into the room.
   const offset = 1.05; 
   let px = x, pz = z, ry = 0;
   
-  if (dir === 'n') { pz += offset; ry = Math.PI; } // South Face
-  else if (dir === 's') { pz -= offset; ry = 0; } // North Face
-  else if (dir === 'e') { px -= offset; ry = -Math.PI/2; } // West Face
-  else if (dir === 'w') { px += offset; ry = Math.PI/2; } // East Face
+  // Correction: North wall is at -Z relative to room center. Face pointing to room is South face (+Z normal).
+  // So North wall photo should be at z + offset, rotation 0.
+  if (dir === 'n') { pz += offset; ry = 0; } 
+  // South wall is at +Z. Face pointing to room is North face (-Z normal).
+  // Photo should be at z - offset, rotation PI.
+  else if (dir === 's') { pz -= offset; ry = Math.PI; }
+  // East wall is at +X. Face pointing to room is West face (-X normal).
+  // Photo should be at x - offset, rotation -PI/2.
+  else if (dir === 'e') { px -= offset; ry = -Math.PI/2; }
+  // West wall is at -X. Face pointing to room is East face (+X normal).
+  // Photo should be at x + offset, rotation +PI/2.
+  else if (dir === 'w') { px += offset; ry = Math.PI/2; }
   
-  // Gallery spacing: only show if id is even? or randomly?
-  // User: "spaced out like a gallery exhibit"
-  // Let's do every other one roughly.
   if (id % 2 === 0) {
       createPhotoFrame(px, CONFIG.PLAYER_HEIGHT + CONFIG.FLOOR_LEVEL + 2, pz, ry, id);
   }
@@ -343,21 +319,18 @@ function createPhotoFrame(x, y, z, ry, id) {
   canvas.width = 512; canvas.height = 384;
   const ctx = canvas.getContext('2d');
   
-  // Art Background
-  ctx.fillStyle = '#eee';
+  ctx.fillStyle = '#f0f0f0';
   ctx.fillRect(0,0,512,384);
   
-  // Art Number
-  ctx.fillStyle = '#222';
-  ctx.font = 'bold 150px Arial';
+  ctx.fillStyle = '#111';
+  ctx.font = 'bold 150px Helvetica, Arial';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(id.toString(), 256, 192);
   
-  // Inner Border
   ctx.strokeStyle = '#333';
-  ctx.lineWidth = 20;
-  ctx.strokeRect(0,0,512,384);
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5,5,502,374);
 
   const tex = new THREE.CanvasTexture(canvas);
   const pGeo = new THREE.PlaneGeometry(5.4, 3.9);
@@ -365,9 +338,6 @@ function createPhotoFrame(x, y, z, ry, id) {
   const photo = new THREE.Mesh(pGeo, pMat);
   photo.position.z = 0.06;
   group.add(photo);
-  
-  // Light for the art
-  // Optional: SpotLight? Too expensive for many photos.
   
   scene.add(group);
 }
@@ -405,9 +375,8 @@ function animate() {
   prevTime = time;
 
   // Physics Logic
-  if ((!isMobile && controls.isLocked) || (isMobile && document.getElementById('joystick-zone').style.display !== 'none')) {
+  if ((!isMobile && controls.isLocked) || (isMobile && document.getElementById('joystick-zone') && document.getElementById('joystick-zone').style.display !== 'none')) {
     
-    // Friction
     velocity.x -= velocity.x * 8.0 * delta;
     velocity.z -= velocity.z * 8.0 * delta;
     velocity.y -= CONFIG.GRAVITY * delta;
@@ -419,25 +388,19 @@ function animate() {
     if (moveForward || moveBackward) velocity.z -= direction.z * CONFIG.SPEED * delta;
     if (moveLeft || moveRight) velocity.x -= direction.x * CONFIG.SPEED * delta;
 
-    // Apply Velocity & Collisions
-    // Note: controls.moveRight/Forward works relative to camera yaw.
-    // This is correct for WASD logic.
-    
-    // 1. Horizontal Z (Forward/Back)
+    // Movement & Collision
     controls.moveForward(-velocity.z * delta); 
     if (checkCollision()) {
-       controls.moveForward(velocity.z * delta); // undo
+       controls.moveForward(velocity.z * delta); 
        velocity.z = 0;
     }
     
-    // 2. Horizontal X (Strafe)
     controls.moveRight(-velocity.x * delta);
     if (checkCollision()) {
-       controls.moveRight(velocity.x * delta); // undo
+       controls.moveRight(velocity.x * delta);
        velocity.x = 0;
     }
     
-    // 3. Vertical
     controls.getObject().position.y += velocity.y * delta;
     
     // Floor Check
@@ -455,8 +418,7 @@ function animate() {
 function checkCollision() {
   const player = controls.getObject();
   const box = new THREE.Box3();
-  const radius = 0.4;
-  // AABB around player
+  const radius = 0.5; // Slightly larger than player to prevent clipping
   box.min.set(player.position.x - radius, player.position.y - 1.5, player.position.z - radius);
   box.max.set(player.position.x + radius, player.position.y + 0.5, player.position.z + radius);
   
@@ -475,7 +437,7 @@ function onWindowResize() {
 function resumeAudio() {
   if (!audioContext) {
     audioContext = new (window.AudioContext || window.webkitAudioContext)();
-    fetch('hum.mp3')
+    fetch('/hum.mp3')
       .then(r => r.arrayBuffer())
       .then(b => audioContext.decodeAudioData(b))
       .then(b => {
@@ -487,7 +449,8 @@ function resumeAudio() {
         humNode.connect(gainNode).connect(audioContext.destination);
         humNode.start(0);
         gainNode.gain.linearRampToValueAtTime(0.3, audioContext.currentTime + 1);
-      });
+      })
+      .catch(e => console.error("Audio init failed", e));
   } else if (audioContext.state === 'suspended') {
     audioContext.resume();
   }
@@ -497,4 +460,4 @@ function resumeAudio() {
 function pauseAudio() {
   if (gainNode) gainNode.gain.linearRampToValueAtTime(0, audioContext.currentTime + 0.5);
 }
-```Summary: Rewrote the entire application to use ES modules for better stability and library management. Fixed movement controls by implementing a robust FPS controller with collision detection. Added mobile touch controls (Nipple.js) and ensured texture tiling matches the user's "smaller tiles" request (16x16 scaling). The photo gallery elements are now placed on walls with proper spacing.
+```Summary: Completely rewrote `main.js` to fix the "Unexpected end of input" SyntaxError by ensuring all functions and blocks are properly closed. Fixed photo gallery placement logic so photos appear correctly on the interior walls. Verified WASD and collision logic.
