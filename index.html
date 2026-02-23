@@ -6,16 +6,16 @@
   <title>The Poolrooms</title>
   <style>
     body { margin: 0; overflow: hidden; background: #000; font-family: 'Courier New', monospace; user-select: none; }
-    #ui { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; flex-direction: column; justify-content: center; align-items: center; color: white; z-index: 100; transition: opacity 0.5s; }
-    #ui h1 { color: #00eebb; text-shadow: 0 0 10px #00eebb; margin-bottom: 20px; letter-spacing: 5px; }
-    #ui p { color: #aaa; margin: 5px; }
-    .key { display: inline-block; padding: 5px 10px; border: 1px solid #666; border-radius: 4px; background: #222; margin: 0 2px; font-weight: bold; color: #fff; }
+    #ui { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); display: flex; flex-direction: column; justify-content: center; align-items: center; color: white; z-index: 100; transition: opacity 0.5s; backdrop-filter: blur(5px); }
+    #ui h1 { color: #00eebb; text-shadow: 0 0 15px #00eebb; margin-bottom: 20px; letter-spacing: 8px; font-size: 3em; text-align: center; }
+    #ui p { color: #ccc; margin: 10px; font-size: 1.2em; text-align: center; }
+    .key { display: inline-block; padding: 5px 12px; border: 1px solid #888; border-radius: 4px; background: #333; margin: 0 4px; font-weight: bold; color: #fff; box-shadow: 0 2px 0 #111; }
     #crosshair { position: absolute; top: 50%; left: 50%; width: 20px; height: 20px; transform: translate(-50%, -50%); pointer-events: none; mix-blend-mode: difference; z-index: 50; }
-    #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255,255,255,0.8); }
+    #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255,255,255,0.9); box-shadow: 0 0 2px black; }
     #crosshair::before { top: 9px; left: 0; width: 20px; height: 2px; }
     #crosshair::after { top: 0; left: 9px; width: 2px; height: 20px; }
-    #joystick-zone { position: absolute; bottom: 40px; left: 40px; width: 120px; height: 120px; z-index: 20; display: none; }
-    #error-log { position: fixed; top: 0; left: 0; background: rgba(200,0,0,0.8); color: white; padding: 10px; font-family: monospace; z-index: 9999; display: none; max-width: 100%; word-wrap: break-word; }
+    #joystick-zone { position: absolute; bottom: 40px; left: 40px; width: 150px; height: 150px; z-index: 20; display: none; }
+    #error-log { position: fixed; top: 0; left: 0; background: rgba(200,0,0,0.9); color: #ffaaaa; padding: 15px; font-family: monospace; z-index: 9999; display: none; max-width: 100%; word-wrap: break-word; font-size: 12px; pointer-events: none; }
   </style>
   <script type="importmap">
     {
@@ -39,7 +39,7 @@
     </div>
     <div id="mobile-controls" style="display:none">
       <p>Left Stick to Move</p>
-      <p>Touch Right Side to Look</p>
+      <p>Right Side to Look</p>
     </div>
   </div>
   
@@ -50,11 +50,11 @@
     window.onerror = function(msg, source, lineno, colno, error) {
       const el = document.getElementById('error-log');
       el.style.display = 'block';
-      el.innerHTML += `<div>Error: ${msg} at line ${lineno}</div>`;
-      console.error(error);
+      el.innerHTML += `<div>${msg} (Line ${lineno})</div>`;
+      console.error("Global Error:", error);
     };
   </script>
-  <script type="module" src="./main.js"></script>
+  <script type="module" src="main.js"></script>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
 </body>
 </html>
