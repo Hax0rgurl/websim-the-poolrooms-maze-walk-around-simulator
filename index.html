@@ -2,9 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>The Poolrooms</title>
-  <link rel="stylesheet" href="./styles.css">
+  <style>
+    body { margin: 0; overflow: hidden; background: #000; font-family: 'Courier New', monospace; user-select: none; }
+    #ui { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; flex-direction: column; justify-content: center; align-items: center; color: white; z-index: 100; transition: opacity 0.5s; }
+    #ui h1 { color: #00eebb; text-shadow: 0 0 10px #00eebb; margin-bottom: 20px; letter-spacing: 5px; }
+    #ui p { color: #aaa; margin: 5px; }
+    .key { display: inline-block; padding: 5px 10px; border: 1px solid #666; border-radius: 4px; background: #222; margin: 0 2px; font-weight: bold; color: #fff; }
+    #crosshair { position: absolute; top: 50%; left: 50%; width: 20px; height: 20px; transform: translate(-50%, -50%); pointer-events: none; mix-blend-mode: difference; z-index: 50; }
+    #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255,255,255,0.8); }
+    #crosshair::before { top: 9px; left: 0; width: 20px; height: 2px; }
+    #crosshair::after { top: 0; left: 9px; width: 2px; height: 20px; }
+    #joystick-zone { position: absolute; bottom: 40px; left: 40px; width: 120px; height: 120px; z-index: 20; display: none; }
+    #error-log { position: fixed; top: 0; left: 0; background: rgba(200,0,0,0.8); color: white; padding: 10px; font-family: monospace; z-index: 9999; display: none; max-width: 100%; word-wrap: break-word; }
+  </style>
   <script type="importmap">
     {
       "imports": {
@@ -14,44 +26,34 @@
       }
     }
   </script>
+</head>
+<body>
+  <div id="error-log"></div>
+  <div id="ui">
+    <h1>THE POOLROOMS</h1>
+    <p>Click to Enter</p>
+    <div id="desktop-controls">
+      <p><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> to Move</p>
+      <p><span class="key">SPACE</span> to Jump</p>
+      <p><span class="key">SHIFT</span> to Run</p>
+    </div>
+    <div id="mobile-controls" style="display:none">
+      <p>Left Stick to Move</p>
+      <p>Touch Right Side to Look</p>
+    </div>
+  </div>
+  
+  <div id="crosshair"></div>
+  <div id="joystick-zone"></div>
+
   <script>
-    window.onerror = function(msg, url, line, col, error) {
-      const div = document.createElement('div');
-      div.style.position = 'fixed';
-      div.style.top = '0';
-      div.style.left = '0';
-      div.style.width = '100%';
-      div.style.background = 'rgba(200, 0, 0, 0.8)';
-      div.style.color = 'white';
-      div.style.padding = '10px';
-      div.style.zIndex = '9999';
-      div.style.fontFamily = 'monospace';
-      div.innerText = 'JS Error: ' + msg + ' (Line ' + line + ')';
-      document.body.appendChild(div);
+    window.onerror = function(msg, source, lineno, colno, error) {
+      const el = document.getElementById('error-log');
+      el.style.display = 'block';
+      el.innerHTML += `<div>Error: ${msg} at line ${lineno}</div>`;
       console.error(error);
     };
   </script>
-</head>
-<body>
-  <div id="ui-container">
-    <div id="instructions">
-      <h1>THE POOLROOMS</h1>
-      <p id="start-msg">Click to Enter</p>
-      <div class="controls desktop-only">
-        <div class="key">W</div><div class="key">A</div><div class="key">S</div><div class="key">D</div>
-        <span>to Move</span>
-      </div>
-      <div class="controls desktop-only">
-        <div class="key" style="width: 60px;">SPACE</div>
-        <span>to Jump</span>
-      </div>
-      <p class="mobile-only" style="display:none; opacity: 0.7; font-size: 0.8em;">Use Left Stick to Move<br>Drag Right Side to Look</p>
-    </div>
-  </div>
-  <div id="crosshair">+</div>
-  <div id="loading">Generating Gallery...</div>
-  <div id="joystick-zone"></div>
-  
   <script type="module" src="./main.js"></script>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
 </body>
